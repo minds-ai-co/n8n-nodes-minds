@@ -11,7 +11,7 @@ export class Minds implements INodeType {
 		version: [1, 1.1],
 		defaultVersion: 1.1,
 		subtitle: '={{$parameter["operation"]}}',
-		description: 'Plan and inspect reviewable market research with Minds',
+		description: 'Plan and inspect reviewable audience simulations with Minds',
 		defaults: {
 			name: 'Minds',
 		},
