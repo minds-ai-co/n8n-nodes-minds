@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Package description and keywords describe Minds as audience simulation for product and marketing teams. No functional change.
+
 ## 0.1.0 (unreleased)
 
 - Initial five-operation Minds Study node using the canonical Studies and Audiences API.
