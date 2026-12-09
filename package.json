@@ -1,14 +1,14 @@
 {
   "name": "n8n-nodes-minds",
   "version": "0.1.2",
-  "description": "Official n8n community node for reviewable Minds research workflows.",
+  "description": "Official n8n community node for Minds audience simulation workflows.",
   "license": "MIT",
   "homepage": "https://getminds.ai",
   "keywords": [
     "n8n-community-node-package",
     "n8n",
-    "market-research",
-    "synthetic-research",
+    "audience-simulation",
+    "customer-simulation",
     "minds"
   ],
   "author": {

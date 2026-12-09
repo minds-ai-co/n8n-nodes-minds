@@ -18,7 +18,7 @@ Package: `n8n-nodes-minds`. Canonical source: https://github.com/minds-ai-co/n8n
 - **Website:** https://getminds.ai
 - **Repository:** https://github.com/minds-ai-co/n8n-nodes-minds
 - **Support:** developers@getminds.ai
-- **Description:** Create and inspect Studies, prepare research plans for human review, and retrieve saved summaries from Minds, a synthetic market research platform.
+- **Description:** Create and inspect Studies, prepare research plans for human review, and retrieve saved summaries from Minds, audience simulation for product and marketing teams.
 - **Authentication:** Minds API key stored in n8n credentials and sent as a Bearer header only to the Minds API.
 - **Operations:** Study Create, Get, Get Many, Preview Research Plan, Get Summary.
 - **Reviewer path:** Import the examples, select a Minds credential with API access, list Studies, create a Study with existing Audience IDs, preview its plan, and inspect its saved summary. An empty Study may have no completed summary. Research execution happens separately in Minds.

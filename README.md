@@ -1,6 +1,6 @@
 # n8n-nodes-minds
 
-Official n8n community node for [Minds](https://getminds.ai), the synthetic market research platform. It lets a workflow create and inspect Studies, prepare a reviewable research plan, and retrieve durable results through the Minds API.
+Official n8n community node for [Minds](https://getminds.ai), audience simulation for product and marketing teams. It lets a workflow create and inspect Studies, prepare a reviewable research plan, and retrieve durable results through the Minds API.
 
 This repository is the canonical public source. The package is not available in n8n Cloud until it is published to npm and accepted through n8n's Creator Portal.
 
@@ -77,4 +77,4 @@ See [PUBLISHING.md](PUBLISHING.md) for the npm publication and n8n verification 
 - [Privacy policy](https://getminds.ai/legal/dataprivacy)
 - [Terms of service](https://getminds.ai/legal/terms)
 
-Minds provides early, directional synthetic research. It does not replace representative human fieldwork for high-stakes decisions. Review disagreement, limitations, and evidence before acting on a result.
+Minds provides early, directional audience simulation results. It does not replace representative human fieldwork for high-stakes decisions. Review disagreement, limitations, and evidence before acting on a result.
