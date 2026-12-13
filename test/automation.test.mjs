@@ -234,8 +234,30 @@ test('the API key goes only to the Minds API, never to the automation trigger', 
 	assert.deepEqual(Object.keys(sent.headers).filter((name) => /authorization|api-?key/i.test(name)), []);
 	assert.equal(JSON.stringify(sent).includes('minds_key'), false);
 	assert.equal(JSON.stringify(sent).includes(VECTOR.secret), false);
-	for (const url of [`${TRIGGER_BASE_URL}/${ID}`, 'https://example.com/api/v1/studies', 'https://getminds.ai.example.com/api/v1/x', 'https://getminds.ai/api/v10/x']) {
+	assert.equal(await authorization({ url: '/studies' }), 'Bearer minds_key', 'relative URLs resolve against the credential base URL');
+	for (const url of [
+		`${TRIGGER_BASE_URL}/${ID}`,
+		'https://example.com/api/v1/studies',
+		'https://getminds.ai.example.com/api/v1/x',
+		'https://getminds.ai/api/v10/x',
+		'//evil.com/api/v1/x',
+		'ftp://getminds.ai/api/v1/x',
+		'http://getminds.ai/api/v1/x',
+		'https://getminds.ai:8443/api/v1/x',
+		'https://user:pass@getminds.ai/api/v1/x',
+		'https://getminds.ai/api/v1/../webhooks/automations/x',
+		'https://getminds.ai/api/v1/%2e%2e/webhooks/automations/x',
+	]) {
 		assert.equal(await authorization({ url }), undefined, url);
+	}
+	for (const [baseURL, url] of [
+		['https://getminds.ai/api/v1', '/api/v1/../webhooks/automations/x'],
+		['https://getminds.ai/api/v1', '../webhooks/automations/x'],
+		['https://getminds.ai/api/v1', '//evil.com/x'],
+		['https://getminds.ai/api/webhooks/automations', `/${ID}`],
+		['https://evil.com/api/v1', '/studies'],
+	]) {
+		assert.equal(await authorization({ baseURL, url }), undefined, `${baseURL} + ${url}`);
 	}
 });
 
