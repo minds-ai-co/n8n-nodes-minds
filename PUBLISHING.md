@@ -18,9 +18,9 @@ Package: `n8n-nodes-minds`. Canonical source: https://github.com/minds-ai-co/n8n
 - **Website:** https://getminds.ai
 - **Repository:** https://github.com/minds-ai-co/n8n-nodes-minds
 - **Support:** developers@getminds.ai
-- **Description:** Create and inspect Studies, prepare research plans for human review, and retrieve saved summaries from Minds, audience simulation for product and marketing teams.
-- **Authentication:** Minds API key stored in n8n credentials and sent as a Bearer header only to the Minds API.
-- **Operations:** Study Create, Get, Get Many, Preview Research Plan, Get Summary.
+- **Description:** Create and inspect Studies, prepare research plans for human review, retrieve saved summaries and run confirmed automations in Minds, audience simulation for product and marketing teams.
+- **Authentication:** Minds API key stored in n8n credentials and sent as a Bearer header only to the Minds API. An optional automation signing secret in the same credential is used only to sign Automation Run requests and is never sent.
+- **Operations:** Study Create, Get, Get Many, Preview Research Plan, Get Summary; Automation Run, Get Runs.
 - **Reviewer path:** Import the examples, select a Minds credential with API access, list Studies, create a Study with existing Audience IDs, preview its plan, and inspect its saved summary. An empty Study may have no completed summary. Research execution happens separately in Minds.
 - **Implementation:** Declarative TypeScript node; one third-party service; MIT license; no external runtime dependencies; no environment or filesystem access in the published node; English UI and documentation.
 

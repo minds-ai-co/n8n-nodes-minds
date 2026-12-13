@@ -25,6 +25,15 @@ export class MindsApi implements ICredentialType {
 			default: '',
 			description: 'Minds API key created under Settings, API Keys',
 		},
+		{
+			displayName: 'Automation Signing Secret',
+			name: 'automationSigningSecret',
+			type: 'string',
+			typeOptions: { password: true },
+			default: '',
+			description:
+				'Only for Automation > Run: the signing secret (mwh_...) Minds shows once when an automation with an external trigger is activated or its secret is rotated. Create one credential per automation. It never leaves n8n; only a signature made with it is sent.',
+		},
 	];
 
 	authenticate: IAuthenticateGeneric = {

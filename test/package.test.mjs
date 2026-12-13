@@ -15,7 +15,7 @@ test('package exports one strict Minds node and one credential', async () => {
 	assert.deepEqual(packageJson.n8n.credentials, ['dist/credentials/MindsApi.credentials.js']);
 });
 
-test('compiled node exposes only the five bounded Study operations', () => {
+test('compiled node exposes the five bounded Study operations and the two Automation operations', () => {
 	const { Minds } = require('../dist/nodes/Minds/Minds.node.js');
 	const node = new Minds();
 	const operation = node.description.properties.find((property) => property.name === 'operation');
@@ -24,6 +24,11 @@ test('compiled node exposes only the five bounded Study operations', () => {
 	assert.deepEqual(values, ['create', 'get', 'getAll', 'getSummary', 'previewResearchPlan']);
 	assert.equal(values.includes('delete'), false);
 	assert.equal(values.includes('run'), false);
+	const automation = node.description.properties.find(
+		(property) => property.name === 'operation' && property.displayOptions.show.resource[0] === 'automation',
+	);
+	// Run only fires an automation a person already confirmed in Minds (product decision, 13 Dec 2026).
+	assert.deepEqual(automation.options.map((option) => option.value), ['run', 'getRuns']);
 	assert.equal(node.description.requestDefaults.baseURL, 'https://getminds.ai/api/v1');
 	assert.equal(node.description.usableAsTool, true);
 });
@@ -34,6 +39,7 @@ test('compiled credential is bearer-only and checks a bounded endpoint', () => {
 
 	assert.equal(credential.name, 'mindsApi');
 	assert.equal(credential.properties[0].typeOptions.password, true);
+	assert.deepEqual(credential.properties.map((property) => property.name), ['apiKey', 'automationSigningSecret']);
 	assert.equal(credential.authenticate.properties.headers.Authorization, '=Bearer {{$credentials.apiKey}}');
 	assert.equal(credential.test.request.baseURL, 'https://getminds.ai/api/v1');
 	assert.equal(credential.test.request.url, '/studies');
