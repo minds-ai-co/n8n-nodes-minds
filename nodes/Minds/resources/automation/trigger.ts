@@ -36,6 +36,9 @@ export function signTriggerRequest(
 const text = (value: unknown): string =>
 	value === undefined || value === null ? '' : String(value).trim();
 
+/** The server's limits (automationItemSchema), checked here for a clear message. */
+const LIMITS = { label: 200, text: 20_000, url: 4_000, name: 300, mimeType: 200 } as const;
+
 /**
  * The run's item from the node's fields: only the chosen kind's fields, trimmed,
  * and empty optional fields left out (the server's schema is strict).
@@ -46,23 +49,27 @@ export function buildItem(
 ): AutomationItem | null {
 	const kind = text(input.itemKind) || 'none';
 	if (kind === 'none') return null;
-	const label = text(input.itemLabel);
+	const bounded = (field: keyof typeof LIMITS, value: string, name: string): string => {
+		if (value.length > LIMITS[field]) throw fail(`${name} can have at most ${LIMITS[field].toLocaleString('en-US')} characters.`);
+		return value;
+	};
+	const label = bounded('label', text(input.itemLabel), 'Item Label');
 	const withLabel = <T extends object>(item: T): T => (label ? { ...item, label } : item);
 	if (kind === 'text') {
-		const value = text(input.itemText);
+		const value = bounded('text', text(input.itemText), 'Text');
 		if (!value) throw fail('Enter the item text.');
 		return withLabel<AutomationItem>({ kind: 'text', text: value });
 	}
 	if (kind !== 'url' && kind !== 'file') throw fail('Item Type must be No Item, URL, Text or File.');
-	const url = text(input.itemUrl);
+	const url = bounded('url', text(input.itemUrl), 'URL');
 	if (!url) throw fail('Enter the item URL.');
 	if (!(kind === 'file' ? /^https:\/\//i : /^https?:\/\//i).test(url)) {
 		throw fail(kind === 'file' ? 'A file URL must start with https://.' : 'A URL must start with http:// or https://.');
 	}
 	if (kind === 'url') return withLabel<AutomationItem>({ kind: 'url', url });
 	const item: Extract<AutomationItem, { kind: 'file' }> = { kind: 'file', url };
-	const name = text(input.itemName);
-	const mimeType = text(input.itemMimeType);
+	const name = bounded('name', text(input.itemName), 'File Name');
+	const mimeType = bounded('mimeType', text(input.itemMimeType), 'MIME Type');
 	if (name) item.name = name;
 	if (mimeType) item.mimeType = mimeType;
 	return withLabel(item);
@@ -74,15 +81,18 @@ const sha256 = (value: string): string => createHash('sha256').update(value).dig
  * A mapped key wins: the same source event always returns the same run. A key
  * that is not printable ASCII (header values are read as latin1, so the
  * signature would not match) or too long is replaced by its SHA-256. Without a
- * mapped key the key comes from this execution, node and item, so the node's
- * own Retry On Fail converges on one run while every new execution starts its
- * own run. It is never derived from the item alone, which would return the
+ * mapped key the key comes from this execution, node, node run (loops, tool
+ * calls) and item, so the node's own Retry On Fail converges on one run while
+ * every new execution or loop pass starts its own run. Retrying a failed
+ * execution creates a new execution ID, so only a mapped key makes those
+ * retries safe. It is never derived from the item alone, which would return the
  * first run forever (always, for No Item).
  */
 export function idempotencyKeyFor(input: {
 	mapped: unknown;
 	executionId?: string;
 	nodeName: string;
+	runIndex?: number;
 	itemIndex: number;
 	automationId: string;
 	randomId?: () => string;
@@ -93,7 +103,7 @@ export function idempotencyKeyFor(input: {
 	}
 	const execution = text(input.executionId);
 	if (!execution) return `n8n-${(input.randomId ?? randomUUID)()}`;
-	return `n8n-${sha256([execution, input.nodeName, input.itemIndex, input.automationId].join('\n'))}`;
+	return `n8n-${sha256([execution, input.nodeName, input.runIndex ?? 0, input.itemIndex, input.automationId].join('\n'))}`;
 }
 
 function parameters(context: IExecuteSingleFunctions) {
@@ -124,10 +134,17 @@ function keyFor(
 	} catch {
 		executionId = undefined;
 	}
+	let runIndex = 0;
+	try {
+		runIndex = Number(context.getWorkflowDataProxy(context.getItemIndex()).$runIndex) || 0;
+	} catch {
+		runIndex = 0;
+	}
 	return idempotencyKeyFor({
 		mapped,
 		executionId,
 		nodeName: context.getNode().name,
+		runIndex,
 		itemIndex: context.getItemIndex(),
 		automationId,
 		randomId,

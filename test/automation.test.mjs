@@ -26,7 +26,7 @@ const VECTOR = {
 };
 const ID = '77777777-7777-4777-8777-777777777777';
 
-const context = (parameters, { secret = VECTOR.secret, executionId = 'exec-1', itemIndex = 0, nodeName = 'Minds' } = {}) => ({
+const context = (parameters, { secret = VECTOR.secret, executionId = 'exec-1', itemIndex = 0, nodeName = 'Minds', runIndex = 0 } = {}) => ({
 	getNode: () => ({ name: nodeName, type: 'n8n-nodes-minds.minds', typeVersion: 1.1, parameters }),
 	getNodeParameter: (name, fallback) => (Object.hasOwn(parameters, name) ? parameters[name] : fallback),
 	getCredentials: async (type) => {
@@ -35,6 +35,7 @@ const context = (parameters, { secret = VECTOR.secret, executionId = 'exec-1', i
 	},
 	getExecutionId: () => executionId,
 	getItemIndex: () => itemIndex,
+	getWorkflowDataProxy: () => ({ $runIndex: runIndex }),
 });
 
 const sign = async (parameters, options) => {
@@ -103,6 +104,10 @@ test('sends each item kind with only its trimmed, non-empty fields', async () =>
 		[{ itemKind: 'file', itemUrl: 'http://example.com/a.png' }, /https/],
 		[{ itemKind: 'video' }, /Item Type/],
 		[{ automationId: 'not-a-uuid' }, /UUID/],
+		[{ itemKind: 'text', itemText: 'x'.repeat(20_001) }, /Text can have at most 20,000/],
+		[{ itemKind: 'url', itemUrl: `https://example.com/${'x'.repeat(4_000)}` }, /URL can have at most 4,000/],
+		[{ itemKind: 'url', itemUrl: 'https://example.com', itemLabel: 'x'.repeat(201) }, /Item Label can have at most 200/],
+		[{ itemKind: 'file', itemUrl: 'https://example.com/a', itemName: 'x'.repeat(301) }, /File Name can have at most 300/],
 	]) {
 		await assert.rejects(sign(parameters), pattern);
 	}
@@ -119,7 +124,9 @@ test('uses a mapped key, hashes unsafe ones, and never derives the key from the 
 	}
 	// Without a key: one run per execution, node and item; retries in the same execution converge.
 	const key = (await sign({})).headers['Idempotency-Key'];
-	assert.equal(key, hashed(['exec-1', 'Minds', 0, ID].join('\n')));
+	assert.equal(key, hashed(['exec-1', 'Minds', 0, 0, ID].join('\n')));
+	// A loop pass or a second tool call in the same execution is another run.
+	assert.notEqual((await sign({}, { runIndex: 1 })).headers['Idempotency-Key'], key);
 	assert.equal((await sign({})).headers['Idempotency-Key'], key);
 	assert.notEqual((await sign({}, { executionId: 'exec-2' })).headers['Idempotency-Key'], key);
 	assert.notEqual((await sign({}, { itemIndex: 1 })).headers['Idempotency-Key'], key);
@@ -169,6 +176,7 @@ test('maps refusals by status and data.code, without the secret', async () => {
 		[429, {}, /rate limit/],
 		[500, '<html>Bad gateway</html>', /HTTP 500/],
 		[409, null, /HTTP 409/],
+		[404, '{"message":"Automation not found","data":{"code":"AUTOMATION_NOT_FOUND"}}', /Automation not found \(AUTOMATION_NOT_FOUND\)/],
 	];
 	for (const [statusCode, body, pattern] of cases) {
 		await assert.rejects(receive({ statusCode, body }), (error) => {
@@ -195,9 +203,20 @@ test('describes the Automation resource, its dropdown and the secret credential 
 	const dropdown = properties.find((property) => property.name === 'automationId').typeOptions.loadOptions.routing;
 	assert.equal(dropdown.request.url, '/automations');
 	assert.deepEqual(dropdown.output.postReceive.slice(0, 2).map(({ properties: { property } }) => property), ['data', 'automations']);
-	assert.match(dropdown.output.postReceive[2].properties.pass, /trigger\?\.kind === 'external'/);
+	assert.match(dropdown.output.postReceive[2].properties.pass, /trigger.kind === 'external'/);
 	const secret = new MindsApi().properties.find((property) => property.name === 'automationSigningSecret');
 	assert.equal(secret.typeOptions.password, true);
 	assert.equal(secret.required, undefined, 'optional: Study operations do not need it');
 	assert.equal(new MindsApi().authenticate.properties.headers.Authorization, '=Bearer {{$credentials.apiKey}}', 'the secret is never a header');
+});
+
+test('Get Runs looks a run up among the 100 latest and defaults away from spending', async () => {
+	const { Expression } = require('n8n-workflow');
+	const expression = new Expression('UTC');
+	const properties = new Minds().description.properties;
+	const limit = properties.find((property) => property.name === 'runLimit').routing.send.value;
+	assert.equal(expression.resolveSimpleParameterValue(limit, { $value: 5, $parameter: { runId: 'run-1' } }), 100);
+	assert.equal(expression.resolveSimpleParameterValue(limit, { $value: 5, $parameter: { runId: '' } }), 5);
+	const operation = properties.find((property) => property.name === 'operation' && property.displayOptions.show.resource[0] === 'automation');
+	assert.equal(operation.default, 'getRuns');
 });

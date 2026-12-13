@@ -60,7 +60,8 @@ export const automationDescription: INodeProperties[] = [
 				},
 			},
 		],
-		default: 'run',
+		// Choosing the resource never defaults to an action that spends responses.
+		default: 'getRuns',
 	},
 	{
 		displayName: 'Automation Name or ID',
@@ -69,7 +70,7 @@ export const automationDescription: INodeProperties[] = [
 		required: true,
 		default: '',
 		description:
-			'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>. Lists automations whose trigger is External.',
+			'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>. Lists the 100 most recently updated automations whose trigger is External; use an expression for others.',
 		typeOptions: {
 			loadOptions: {
 				routing: {
@@ -80,7 +81,7 @@ export const automationDescription: INodeProperties[] = [
 							{ type: 'rootProperty', properties: { property: 'automations' } },
 							{
 								type: 'filter',
-								properties: { pass: "={{ $responseItem.trigger?.kind === 'external' }}" },
+								properties: { pass: "={{ Boolean($responseItem.trigger && $responseItem.trigger.kind === 'external') }}" },
 							},
 							{
 								type: 'setKeyValue',
@@ -156,7 +157,7 @@ export const automationDescription: INodeProperties[] = [
 		default: '',
 		placeholder: 'e.g. row-1042',
 		description:
-			'Recommended: a stable ID of the source event, such as a row or record ID. The same key always returns the same run. Leave empty to start one run per execution and item.',
+			'Recommended: a stable ID of the source event, such as a row or record ID. The same key always returns the same run, also when a failed execution is retried. Leave empty to start one run per execution, node run and item.',
 		displayOptions: { show: runAutomation },
 	},
 	{
@@ -164,7 +165,8 @@ export const automationDescription: INodeProperties[] = [
 		name: 'runId',
 		type: 'string',
 		default: '',
-		description: 'Optional ID of one run, as returned by Run. Leave empty to return the latest runs.',
+		description:
+			'Optional ID of one run, as returned by Run. It is looked up among the 100 latest runs. Leave empty to return the latest runs.',
 		displayOptions: { show: getRuns },
 	},
 	{
@@ -175,6 +177,13 @@ export const automationDescription: INodeProperties[] = [
 		default: 50,
 		description: 'Max number of results to return',
 		displayOptions: { show: getRuns },
-		routing: { send: { type: 'query', property: 'limit' } },
+		routing: {
+			send: {
+				type: 'query',
+				property: 'limit',
+				// A run is looked up among the 100 latest; there is no single-run endpoint.
+				value: '={{ $parameter.runId ? 100 : $value }}',
+			},
+		},
 	},
 ];

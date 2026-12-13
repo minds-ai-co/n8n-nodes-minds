@@ -21,7 +21,7 @@ The `Automation` resource has two operations:
 | Operation | Effect |
 | --- | --- |
 | Run | Starts one run of a confirmed Minds automation whose trigger is External, on an optional URL, text or file item. |
-| Get Runs | Returns an automation's runs, newest first (up to 100), or one run by its ID. |
+| Get Runs | Returns an automation's runs, newest first (up to 100), or one run by its ID among the 100 latest. Default operation. |
 
 The node intentionally does not delete data or start ad-hoc research. Starting consequential research remains a separate, explicit human-confirmed step in Minds: **Run** only fires an automation a person already confirmed in Minds, within the daily run and monthly response limits confirmed there (product decision, 13 December 2026).
 
@@ -31,7 +31,9 @@ The node intentionally does not delete data or start ad-hoc research. Starting c
 2. In n8n, put the secret in the **Automation Signing Secret** field of a **Minds API** credential (one credential per automation). n8n encrypts it; only a signature made with it is sent.
 3. Choose **Automation > Run**, pick the automation (the list shows automations whose trigger is External; up to 100), choose the item and map a stable source-event ID (a row or record ID) as **Idempotency Key**.
 
-The node sends `POST https://getminds.ai/api/webhooks/automations/{automationId}` with `X-Minds-Timestamp` (Unix seconds; Minds allows 5 minutes of clock skew), `Idempotency-Key` and `X-Minds-Signature: v1=<hex HMAC-SHA256(secret, "<timestamp>.<Idempotency-Key>.<raw body>")>`, and the body `{}` or `{ "item": { ... } }`. The same key always returns the same run. A key that is not printable ASCII or longer than 200 characters is sent as its SHA-256. Without a key, each execution, node and item gets its own key, so **Retry On Fail** converges on one run and each new execution starts its own run.
+The node sends `POST https://getminds.ai/api/webhooks/automations/{automationId}` with `X-Minds-Timestamp` (Unix seconds; Minds allows 5 minutes of clock skew), `Idempotency-Key` and `X-Minds-Signature: v1=<hex HMAC-SHA256(secret, "<timestamp>.<Idempotency-Key>.<raw body>")>`, and the body `{}` or `{ "item": { ... } }`. The same key always returns the same run. A key that is not printable ASCII or longer than 200 characters is sent as its SHA-256. Without a key, each execution, node, node run (a loop pass or tool call) and item gets its own key, so **Retry On Fail** converges on one run and each new execution or loop pass starts its own run. Retrying a failed execution from the executions list creates a new execution ID and can start runs again for items that already succeeded; map a key to make that safe.
+
+The node is usable as an AI Agent tool. An agent using it can start runs of the selected automation; every run still stays within the daily run and monthly response limits confirmed in Minds. The automation list shows the 100 most recently updated automations whose trigger is External; use an expression for others.
 
 The output is the run (`id`, `status`, `skipReason`, ...) plus `skipped`, `automationId` and `idempotencyKey`. A run skipped because the daily run or monthly response limit is reached is returned with `skipped: true`, not as an error. Errors: 401 the signature was refused (wrong secret, automation not external or deleted, clock skew); 409 the automation is paused (with the reason) or not confirmed; 400 the item does not fit the automation; 413 the item is too large. Like every Minds request from this node, the trigger request also carries the credential's API key as a Bearer header to the same host; the trigger ignores it.
 
