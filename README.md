@@ -35,7 +35,7 @@ The node sends `POST https://getminds.ai/api/webhooks/automations/{automationId}
 
 The node is usable as an AI Agent tool. An agent using it can start runs of the selected automation; every run still stays within the daily run and monthly response limits confirmed in Minds. The automation list shows the 100 most recently updated automations whose trigger is External; use an expression for others.
 
-The output is the run (`id`, `status`, `skipReason`, ...) plus `skipped`, `automationId` and `idempotencyKey`. A run skipped because the daily run or monthly response limit is reached is returned with `skipped: true`, not as an error. Errors: 401 the signature was refused (wrong secret, automation not external or deleted, clock skew); 409 the automation is paused (with the reason) or not confirmed; 400 the item does not fit the automation; 413 the item is too large. Like every Minds request from this node, the trigger request also carries the credential's API key as a Bearer header to the same host; the trigger ignores it.
+The output is the run (`id`, `status`, `skipReason`, ...) plus `skipped`, `automationId` and `idempotencyKey`. A run skipped because the daily run or monthly response limit is reached is returned with `skipped: true`, not as an error. Errors: 401 the signature was refused (wrong secret, automation not external or deleted, clock skew); 409 the automation is paused (with the reason) or not confirmed; 400 the item does not fit the automation; 413 the item is too large. The trigger request carries no API key: the credential sends the key only to `https://getminds.ai/api/v1/`, and the signing secret is trimmed before signing.
 
 ## Optional settings
 

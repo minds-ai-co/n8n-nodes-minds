@@ -33,15 +33,17 @@ test('compiled node exposes the five bounded Study operations and the two Automa
 	assert.equal(node.description.usableAsTool, true);
 });
 
-test('compiled credential is bearer-only and checks a bounded endpoint', () => {
+test('compiled credential is bearer-only and checks a bounded endpoint', async () => {
 	const { MindsApi } = require('../dist/credentials/MindsApi.credentials.js');
 	const credential = new MindsApi();
 
 	assert.equal(credential.name, 'mindsApi');
 	assert.equal(credential.properties[0].typeOptions.password, true);
 	assert.deepEqual(credential.properties.map((property) => property.name), ['apiKey', 'automationSigningSecret']);
-	assert.equal(credential.authenticate.properties.headers.Authorization, '=Bearer {{$credentials.apiKey}}');
+	assert.equal(typeof credential.authenticate, 'function');
 	assert.equal(credential.test.request.baseURL, 'https://getminds.ai/api/v1');
 	assert.equal(credential.test.request.url, '/studies');
 	assert.deepEqual(credential.test.request.qs, { limit: 1, offset: 0 });
+	const probe = await credential.authenticate({ apiKey: 'minds_key' }, { ...credential.test.request, headers: {} });
+	assert.equal(probe.headers.Authorization, 'Bearer minds_key');
 });

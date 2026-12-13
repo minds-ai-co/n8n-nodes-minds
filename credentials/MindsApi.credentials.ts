@@ -1,9 +1,20 @@
 import type {
-	IAuthenticateGeneric,
+	ICredentialDataDecryptedObject,
 	ICredentialTestRequest,
 	ICredentialType,
+	IHttpRequestOptions,
 	INodeProperties,
 } from 'n8n-workflow';
+
+const API_BASE_URL = 'https://getminds.ai/api/v1/';
+
+/** The full URL of a request, from its baseURL and url. */
+function requestUrl(requestOptions: IHttpRequestOptions): string {
+	const url = String(requestOptions.url ?? '');
+	if (/^https?:\/\//i.test(url)) return url;
+	const base = String(requestOptions.baseURL ?? '').replace(/\/+$/, '');
+	return `${base}/${url.replace(/^\/+/, '')}`;
+}
 
 export class MindsApi implements ICredentialType {
 	name = 'mindsApi';
@@ -36,13 +47,19 @@ export class MindsApi implements ICredentialType {
 		},
 	];
 
-	authenticate: IAuthenticateGeneric = {
-		type: 'generic',
-		properties: {
-			headers: {
-				Authorization: '=Bearer {{$credentials.apiKey}}',
-			},
-		},
+	/**
+	 * The API key goes only to the Minds API (https://getminds.ai/api/v1/). The
+	 * automation trigger is authenticated by its signature and never receives it.
+	 */
+	authenticate = async (
+		credentials: ICredentialDataDecryptedObject,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> => {
+		if (!requestUrl(requestOptions).startsWith(API_BASE_URL)) return requestOptions;
+		return {
+			...requestOptions,
+			headers: { ...(requestOptions.headers ?? {}), Authorization: `Bearer ${credentials.apiKey}` },
+		};
 	};
 
 	test: ICredentialTestRequest = {

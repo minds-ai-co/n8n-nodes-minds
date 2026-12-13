@@ -207,7 +207,7 @@ test('describes the Automation resource, its dropdown and the secret credential 
 	const secret = new MindsApi().properties.find((property) => property.name === 'automationSigningSecret');
 	assert.equal(secret.typeOptions.password, true);
 	assert.equal(secret.required, undefined, 'optional: Study operations do not need it');
-	assert.equal(new MindsApi().authenticate.properties.headers.Authorization, '=Bearer {{$credentials.apiKey}}', 'the secret is never a header');
+	assert.equal(JSON.stringify(new MindsApi().test).includes('automationSigningSecret'), false);
 });
 
 test('Get Runs looks a run up among the 100 latest and defaults away from spending', async () => {
@@ -219,4 +219,29 @@ test('Get Runs looks a run up among the 100 latest and defaults away from spendi
 	assert.equal(expression.resolveSimpleParameterValue(limit, { $value: 5, $parameter: { runId: '' } }), 5);
 	const operation = properties.find((property) => property.name === 'operation' && property.displayOptions.show.resource[0] === 'automation');
 	assert.equal(operation.default, 'getRuns');
+});
+
+test('the API key goes only to the Minds API, never to the automation trigger', async () => {
+	const credential = new MindsApi();
+	const credentials = { apiKey: 'minds_key', automationSigningSecret: VECTOR.secret };
+	const authorization = async (options) => (await credential.authenticate(credentials, { headers: {}, ...options })).headers?.Authorization;
+	assert.equal(await authorization({ baseURL: 'https://getminds.ai/api/v1', url: '/automations' }), 'Bearer minds_key');
+	assert.equal(await authorization({ baseURL: 'https://getminds.ai/api/v1', url: `/automations/${ID}/runs` }), 'Bearer minds_key');
+	assert.equal(await authorization({ url: 'https://getminds.ai/api/v1/studies' }), 'Bearer minds_key');
+	// The signed Run request, exactly as signRunRequest addresses it.
+	const request = await sign({ idempotencyKey: 'zap-123' });
+	const sent = await credential.authenticate(credentials, request);
+	assert.deepEqual(Object.keys(sent.headers).filter((name) => /authorization|api-?key/i.test(name)), []);
+	assert.equal(JSON.stringify(sent).includes('minds_key'), false);
+	assert.equal(JSON.stringify(sent).includes(VECTOR.secret), false);
+	for (const url of [`${TRIGGER_BASE_URL}/${ID}`, 'https://example.com/api/v1/studies', 'https://getminds.ai.example.com/api/v1/x', 'https://getminds.ai/api/v10/x']) {
+		assert.equal(await authorization({ url }), undefined, url);
+	}
+});
+
+test('trims the signing secret before signing', async () => {
+	const fields = { itemKind: 'url', itemUrl: 'https://example.com/ad.png', itemLabel: 'Ad 7', idempotencyKey: 'zap-123' };
+	const padded = await sign(fields, { secret: `  ${VECTOR.secret}\n` });
+	assert.equal(padded.headers['X-Minds-Signature'], VECTOR.signature);
+	assert.equal(padded.headers['X-Minds-Signature'], (await sign(fields)).headers['X-Minds-Signature']);
 });
